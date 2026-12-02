@@ -2,11 +2,17 @@ package com.example.docscanner.service
 
 import android.content.Context
 import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import java.security.KeyStore
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 
 /**
  * Result status of biometric hardware / credential enrollment on the device.
@@ -108,7 +114,19 @@ class BiometricAuthManager(private val context: Context) {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 super.onAuthenticationSucceeded(result)
                 isPromptActive.set(false)
-                onResult(BiometricAuthResult.Success)
+                try {
+                    val cipher = result.cryptoObject?.cipher
+                        ?: throw IllegalStateException("Missing authenticated crypto context")
+                    cipher.doFinal(AUTH_CHALLENGE)
+                    onResult(BiometricAuthResult.Success)
+                } catch (e: Exception) {
+                    onResult(
+                        BiometricAuthResult.Error(
+                            -3,
+                            e.localizedMessage ?: "Cryptographic verification failed"
+                        )
+                    )
+                }
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -167,11 +185,48 @@ class BiometricAuthManager(private val context: Context) {
         }
 
         try {
+            val cipher = getInitializedCipher()
             isPromptActive.set(true)
-            biometricPrompt.authenticate(promptInfoBuilder.build())
+            biometricPrompt.authenticate(
+                promptInfoBuilder.build(),
+                BiometricPrompt.CryptoObject(cipher)
+            )
         } catch (e: Exception) {
             isPromptActive.set(false)
             onResult(BiometricAuthResult.Error(-2, e.localizedMessage ?: "Failed to launch authentication"))
         }
+    }
+
+    private fun getInitializedCipher(): Cipher {
+        val cipher = Cipher.getInstance(
+            "${KeyProperties.KEY_ALGORITHM_AES}/${KeyProperties.BLOCK_MODE_CBC}/${KeyProperties.ENCRYPTION_PADDING_PKCS7}"
+        )
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+        return cipher
+    }
+
+    private fun getOrCreateSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        val existingKey = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existingKey != null) return existingKey
+
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
+        val keySpec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_CBC)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_PKCS7)
+            .setUserAuthenticationRequired(true)
+            .build()
+
+        keyGenerator.init(keySpec)
+        return keyGenerator.generateKey()
+    }
+
+    companion object {
+        private const val ANDROID_KEY_STORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "docscanner_biometric_auth_key"
+        private val AUTH_CHALLENGE = "docscanner-auth-challenge".toByteArray(Charsets.UTF_8)
     }
 }
