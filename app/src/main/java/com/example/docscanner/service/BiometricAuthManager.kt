@@ -3,6 +3,7 @@ package com.example.docscanner.service
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -41,7 +42,11 @@ sealed interface BiometricAuthResult {
 
 /**
  * Production-ready Biometric and Device Credential Authentication Manager.
- * Supports Biometric Strong (Class 3), Weak (Class 2 / 2D Face), and Device PIN / Pattern.
+ *
+ * Strong biometrics are verified through a Keystore cipher (CryptoObject), so success
+ * requires a real authenticated key operation. Weak (Class 2) biometrics and device
+ * credentials cannot be combined with a CryptoObject — Android rejects both — so those
+ * devices use a plain system prompt.
  */
 class BiometricAuthManager(private val context: Context) {
 
@@ -54,11 +59,19 @@ class BiometricAuthManager(private val context: Context) {
             BiometricManager.Authenticators.BIOMETRIC_WEAK or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
-        private const val AUTHENTICATORS_BIOMETRIC_ONLY =
-            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+        private const val AUTHENTICATORS_STRONG =
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+
+        private const val AUTHENTICATORS_WEAK =
             BiometricManager.Authenticators.BIOMETRIC_WEAK
 
         private const val ERROR_NO_AUTHENTICATOR = -5
+
+        private const val ANDROID_KEY_STORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "docscanner_biometric_auth_key"
+        private const val TRANSFORMATION =
+            "${KeyProperties.KEY_ALGORITHM_AES}/${KeyProperties.BLOCK_MODE_CBC}/${KeyProperties.ENCRYPTION_PADDING_PKCS7}"
+        private val AUTH_CHALLENGE = "docscanner-auth-challenge".toByteArray(Charsets.UTF_8)
     }
 
     /**
@@ -108,21 +121,53 @@ class BiometricAuthManager(private val context: Context) {
             return
         }
 
+        val biometricManager = BiometricManager.from(context)
+        val canUseStrongBiometrics =
+            biometricManager.canAuthenticate(AUTHENTICATORS_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+        val canUseWeakBiometrics =
+            biometricManager.canAuthenticate(AUTHENTICATORS_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+        val canUseCredential = biometricManager.canAuthenticate(
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+
+        if (!canUseWeakBiometrics && !canUseCredential) {
+            onResult(
+                BiometricAuthResult.Error(
+                    ERROR_NO_AUTHENTICATOR,
+                    "Set a screen lock or enroll biometrics to use the vault"
+                )
+            )
+            return
+        }
+
+        // Only strong biometrics support a CryptoObject; weak biometrics and device
+        // credentials reject it, so those paths authenticate without a cipher.
+        val requiresCrypto = canUseStrongBiometrics
         val executor = ContextCompat.getMainExecutor(activity)
 
         val callback = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 super.onAuthenticationSucceeded(result)
                 isPromptActive.set(false)
+
+                if (!requiresCrypto) {
+                    onResult(BiometricAuthResult.Success)
+                    return
+                }
+
+                val cipher = result.cryptoObject?.cipher
+                if (cipher == null) {
+                    onResult(BiometricAuthResult.Error(-3, "Missing authenticated crypto context"))
+                    return
+                }
+
                 try {
-                    val cipher = result.cryptoObject?.cipher
-                        ?: throw IllegalStateException("Missing authenticated crypto context")
                     cipher.doFinal(AUTH_CHALLENGE)
                     onResult(BiometricAuthResult.Success)
                 } catch (e: Exception) {
                     onResult(
                         BiometricAuthResult.Error(
-                            -3,
+                            -4,
                             e.localizedMessage ?: "Cryptographic verification failed"
                         )
                     )
@@ -154,79 +199,84 @@ class BiometricAuthManager(private val context: Context) {
         }
 
         val biometricPrompt = BiometricPrompt(activity, executor, callback)
-        val biometricManager = BiometricManager.from(context)
-        val canUseBiometrics = biometricManager.canAuthenticate(AUTHENTICATORS_BIOMETRIC_ONLY) ==
-            BiometricManager.BIOMETRIC_SUCCESS
-        val canUseCredential = biometricManager.canAuthenticate(
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        ) == BiometricManager.BIOMETRIC_SUCCESS
-
-        if (!canUseBiometrics && !canUseCredential) {
-            onResult(
-                BiometricAuthResult.Error(
-                    ERROR_NO_AUTHENTICATOR,
-                    "Set a screen lock or enroll biometrics to use the vault"
-                )
-            )
-            return
-        }
-
         val promptInfoBuilder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Strong/weak biometrics or the device PIN/Pattern. No negative button:
-            // the platform provides its own cancel action for credential prompts.
-            promptInfoBuilder.setAllowedAuthenticators(AUTHENTICATORS_ALL)
-        } else {
-            @Suppress("DEPRECATION")
-            promptInfoBuilder.setDeviceCredentialAllowed(true)
+        when {
+            requiresCrypto -> {
+                promptInfoBuilder.setAllowedAuthenticators(AUTHENTICATORS_STRONG)
+                promptInfoBuilder.setNegativeButtonText("Cancel")
+            }
+            canUseCredential && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                promptInfoBuilder.setAllowedAuthenticators(
+                    AUTHENTICATORS_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+            }
+            canUseCredential -> {
+                @Suppress("DEPRECATION")
+                promptInfoBuilder.setDeviceCredentialAllowed(true)
+            }
+            else -> {
+                promptInfoBuilder.setAllowedAuthenticators(AUTHENTICATORS_WEAK)
+                promptInfoBuilder.setNegativeButtonText("Cancel")
+            }
         }
 
         try {
-            val cipher = getInitializedCipher()
             isPromptActive.set(true)
-            biometricPrompt.authenticate(
-                promptInfoBuilder.build(),
-                BiometricPrompt.CryptoObject(cipher)
-            )
+            if (requiresCrypto) {
+                biometricPrompt.authenticate(
+                    promptInfoBuilder.build(),
+                    BiometricPrompt.CryptoObject(createCipher())
+                )
+            } else {
+                biometricPrompt.authenticate(promptInfoBuilder.build())
+            }
         } catch (e: Exception) {
             isPromptActive.set(false)
             onResult(BiometricAuthResult.Error(-2, e.localizedMessage ?: "Failed to launch authentication"))
         }
     }
 
-    private fun getInitializedCipher(): Cipher {
-        val cipher = Cipher.getInstance(
-            "${KeyProperties.KEY_ALGORITHM_AES}/${KeyProperties.BLOCK_MODE_CBC}/${KeyProperties.ENCRYPTION_PADDING_PKCS7}"
-        )
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+    private fun createCipher(): Cipher {
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+
+        val existingKey = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existingKey != null) {
+            try {
+                cipher.init(Cipher.ENCRYPT_MODE, existingKey)
+                return cipher
+            } catch (_: KeyPermanentlyInvalidatedException) {
+                keyStore.deleteEntry(KEY_ALIAS)
+            }
+        }
+
+        cipher.init(Cipher.ENCRYPT_MODE, generateKey())
         return cipher
     }
 
-    private fun getOrCreateSecretKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        val existingKey = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
-        if (existingKey != null) return existingKey
-
+    private fun generateKey(): SecretKey {
         val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
-        val keySpec = KeyGenParameterSpec.Builder(
+        val spec = KeyGenParameterSpec.Builder(
             KEY_ALIAS,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_CBC)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_PKCS7)
             .setUserAuthenticationRequired(true)
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+                } else {
+                    @Suppress("DEPRECATION")
+                    setUserAuthenticationValidityDurationSeconds(-1)
+                }
+            }
             .build()
 
-        keyGenerator.init(keySpec)
+        keyGenerator.init(spec)
         return keyGenerator.generateKey()
-    }
-
-    companion object {
-        private const val ANDROID_KEY_STORE = "AndroidKeyStore"
-        private const val KEY_ALIAS = "docscanner_biometric_auth_key"
-        private val AUTH_CHALLENGE = "docscanner-auth-challenge".toByteArray(Charsets.UTF_8)
     }
 }
