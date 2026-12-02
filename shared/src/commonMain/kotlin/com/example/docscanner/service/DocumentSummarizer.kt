@@ -13,7 +13,7 @@ data class DocumentSummaryResult(
 
 /**
  * 100% offline, on-device extractive summarizer and key takeaway extractor.
- * Multiplatform: Shared between Android and iOS.
+ * Shared domain logic used by the Android app.
  */
 object DocumentSummarizer {
 

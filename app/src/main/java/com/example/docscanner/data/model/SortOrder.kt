@@ -4,7 +4,7 @@ import com.example.docscanner.model.applySort as kmpApplySort
 
 /**
  * Re-exported from KMP :shared module (com.example.docscanner.model)
- * Single source of truth for SortOrder across Android & iOS.
+ * Single source of truth for SortOrder across the app.
  */
 typealias SortOrder = com.example.docscanner.model.SortOrder
 

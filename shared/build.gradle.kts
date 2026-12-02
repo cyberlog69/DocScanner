@@ -21,17 +21,6 @@ kotlin {
         withHostTestBuilder {}.configure {}
     }
 
-    listOf(
-        iosX64(),
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "DocScannerKit"
-            isStatic = true
-        }
-    }
-
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
@@ -53,9 +42,6 @@ kotlin {
             implementation(libs.mlkit.text.recognition.korean)
             implementation(libs.mlkit.document.scanner)
             implementation(libs.pdfbox)
-        }
-        iosMain.dependencies {
-            // Native iOS frameworks (Vision, VisionKit, LocalAuthentication, PDFKit) are provided by Kotlin/Native
         }
     }
 }

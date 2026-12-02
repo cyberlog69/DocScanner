@@ -12,7 +12,7 @@ on:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: ${{ matrix.language == 'swift' && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
       security-events: write
@@ -28,8 +28,6 @@ jobs:
             build-mode: manual
           - language: actions
             build-mode: none
-          - language: swift
-            build-mode: manual
 
     steps:
       - name: Checkout repository
@@ -68,31 +66,6 @@ jobs:
           -Dkotlin.compiler.execution.strategy=in-process
           -Pkotlin.compiler.execution.strategy=in-process
           --stacktrace
-
-      - if: matrix.language == 'swift'
-        name: Build Swift Code (Manual)
-        run: |
-          ./gradlew :shared:linkReleaseFrameworkIosArm64 --stacktrace
-          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-          mkdir -p /tmp/codeql_swift_build
-          swiftc -sdk $SDK_PATH \
-            -target arm64-apple-ios16.0 \
-            -F shared/build/bin/iosArm64/releaseFramework \
-            -framework UIKit \
-            -framework SwiftUI \
-            -framework VisionKit \
-            -framework Vision \
-            -framework LocalAuthentication \
-            -framework PDFKit \
-            -framework DocScannerKit \
-            -o /tmp/codeql_swift_build/DocScanner \
-            iosApp/iosApp/iOSApp.swift \
-            iosApp/iosApp/ContentView.swift \
-            iosApp/iosApp/ScannerView.swift \
-            iosApp/iosApp/DocumentListView.swift \
-            iosApp/iosApp/DocumentDetailView.swift \
-            iosApp/iosApp/SettingsView.swift \
-            iosApp/iosApp/OcrService.swift
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4

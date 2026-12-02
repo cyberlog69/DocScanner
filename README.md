@@ -1,14 +1,13 @@
 # 🚀 DocScanner - Offline AI Document Scanner
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://developer.android.com)
-[![iOS](https://img.shields.io/badge/Platform-iOS-blue.svg)](https://developer.apple.com/ios)
-[![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform%202.3-7F52FF.svg)](https://www.jetbrains.com/kotlin-multiplatform/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.3-7F52FF.svg)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Compose%20%26%20M3-4285F4.svg)](https://developer.android.com/jetpack/compose)
 [![Koin DI](https://img.shields.io/badge/DI-Koin%204.0-EB5424.svg)](https://insert-koin.io/)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20AI-brightgreen.svg)](PRIVACY_POLICY.md)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-**DocScanner** is a fast, modern, privacy-focused mobile application that transforms your device into an offline AI document scanning workstation. The Android app is built with **Jetpack Compose** and consumes the shared **Kotlin Multiplatform (KMP)** core that holds the domain models, parsers, and platform bridges. A lighter **SwiftUI** iOS app covers scanning, OCR, and PDF export; it does not yet consume the shared core and is not at feature parity. All OCR, categorization, PDF generation, and image processing run on-device — no cloud services are involved.
+**DocScanner** is a fast, modern, privacy-focused Android application that transforms your device into an offline AI document scanning workstation. It is built with **Jetpack Compose** and a shared Kotlin core that holds the domain models, parsers, and platform bridges. All OCR, categorization, PDF generation, and image processing run on-device — no cloud services are involved.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_id_card_mode.png" width="32%" alt="Dual-Sided ID Card Mode" />
@@ -21,8 +20,8 @@
 ## ✨ Features
 
 ### 🔍 Core Scanning & OCR
-- 📸 **Smart Document Detection & Edge Correction**: Automatically detects document boundaries, crops, flattens, and enhances scans (Google Document Scanner on Android, Apple VisionKit on iOS).
-- 🌍 **Multi-Language On-Device AI OCR**: Offline text recognition supporting **Latin, Devanagari (Hindi/Sanskrit/Marathi/Nepali), Chinese, Japanese, and Korean** (Google ML Kit on Android, Apple Vision on iOS).
+- 📸 **Smart Document Detection & Edge Correction**: Automatically detects document boundaries, crops, flattens, and enhances scans (Google Document Scanner).
+- 🌍 **Multi-Language On-Device AI OCR**: Offline text recognition supporting **Latin, Devanagari (Hindi/Sanskrit/Marathi/Nepali), Chinese, Japanese, and Korean** (Google ML Kit).
 - 📄 **Searchable & UHD PDF Generation**: Generates searchable PDFs with invisible OCR text overlay. Supports **Standard (150 DPI)**, **High (300 DPI)**, and **Ultra HD (600 DPI Archival)** exports.
 - 📋 **One-Tap Copy & Share All OCR Text**: Instant "Copy Page", multi-page "Copy All", and native "Share Text" sheet with tactile haptic feedback.
 - 🔍 **Pinch-to-Zoom & Pan Page Lightbox**: Fullscreen interactive page viewer with up to 5x zoom, double-tap zoom toggle, and smooth boundary clamping.
@@ -66,42 +65,38 @@
 
 ```
 DocScanner
-├── shared/                         # Kotlin Multiplatform Shared Core (KMP)
+├── shared/                         # Shared Kotlin core (domain, parsers, bridges)
 │   ├── src/commonMain/             # Domain models, parsers, Result hierarchy, metrics, classifier & DI
 │   │   └── kotlin/com/example/docscanner/
 │   │       ├── model/              # Document, Page, CategoryClassifier, SortOrder, DocumentMetrics, AppUpdateInfo, ScannerResult
 │   │       ├── service/            # ReceiptParser, BusinessCardParser, TableExtractor, DocumentSummarizer, SmartMergeDetector, AutoRotateDetector
 │   │       ├── repository/         # DocumentRepository interface abstraction
-│   │       ├── di/                 # SharedModule (Koin Multiplatform DI)
+│   │       ├── di/                 # SharedModule (Koin DI)
 │   │       └── bridge/             # expect class: PlatformOcrEngine, PlatformBiometrics, PlatformPdfGenerator, PlatformStorage
-│   ├── src/commonTest/             # Multiplatform unit tests for shared logic
+│   ├── src/commonTest/             # Unit tests for shared logic
 │   ├── src/androidMain/            # Android actual implementations (ML Kit, BiometricPrompt, Apache PDFBox)
-│   └── src/iosMain/                # iOS actual implementations (Apple Vision, LocalAuth, PDFKit)
 ├── app/                            # Android application (Jetpack Compose UI, database, PDF/vault/backup services)
-├── iosApp/                         # iOS application (SwiftUI)
-└── .github/workflows/              # CI: unit tests, Android APK, iOS framework/IPA, CodeQL
+└── .github/workflows/              # CI: unit tests, signed Android release, CodeQL
 ```
 
-**Platform status:** Android is the primary target and carries the full feature set
-(vault, backup/restore, PDF annotation, signatures, folders, tags, batch tools).
-The iOS app covers scanning, OCR, and PDF export, and is not yet at feature parity.
+**Platform status:** DocScanner targets Android only. The project previously shipped a partial-parity SwiftUI iOS app, which has been removed.
 
 ---
 
 ## 🛠️ Tech Stack & Platform Mappings
 
-| Component | Android (`androidMain` / `app`) | iOS (`iosMain` / `iosApp`) |
-|---|---|---|
-| **Language** | Kotlin 2.3.20 | Kotlin / Native 2.3.20 & Swift |
-| **Dependency Injection** | **Koin 4.0.2** (`koin-android`, `koin-androidx-compose`) | **Koin 4.0.2** (`koin-core`) |
-| **Document Scanner** | Google Play Services Document Scanner | Apple **VisionKit** (`VNDocumentCameraViewController`) |
-| **Offline OCR Engine**| Google ML Kit Text Recognition v2 | Apple **Vision Framework** (`VNRecognizeTextRequest`) |
-| **App Lock / Security**| AndroidX Biometric (`BiometricPrompt`) | Apple **LocalAuthentication** (Face ID / Touch ID) |
-| **PDF Generation** | Apache PDFBox (`pdfbox-android`) | Apple **PDFKit** (`PDFDocument` / `PDFPage`) |
-| **Printing** | Android Native `PrintManager` & `PrintDocumentAdapter` | iOS `UIPrintInteractionController` |
-| **File Sandbox** | Android Context `filesDir` & `FileProvider` | Apple Foundation `NSFileManager` Documents |
-| **Image Loading** | Coil Compose | UIKit `UIImage` / SwiftUI `AsyncImage` |
-| **UI Framework** | Jetpack Compose (Material 3) | SwiftUI |
+| Component | Implementation |
+|---|---|
+| **Language** | Kotlin 2.3.20 |
+| **Dependency Injection** | **Koin 4.0.2** (koin-android, koin-androidx-compose) |
+| **Document Scanner** | Google Play Services Document Scanner |
+| **Offline OCR Engine** | Google ML Kit Text Recognition v2 |
+| **App Lock / Security** | AndroidX Biometric (BiometricPrompt) |
+| **PDF Generation** | Apache PDFBox (pdfbox-android) |
+| **Printing** | Android PrintManager & PrintDocumentAdapter |
+| **File Sandbox** | Android Context `filesDir` & `FileProvider` |
+| **Image Loading** | Coil Compose |
+| **UI Framework** | Jetpack Compose (Material 3) |
 
 ---
 
@@ -115,10 +110,6 @@ Download pre-built packages from the [GitHub Releases](https://github.com/cyberl
   ```powershell
   adb install -r DocScanner-Android-v1.9.1.apk
   ```
-
-### 🍏 iOS (`.ipa` & Framework)
-- **`DocScanner-iOS-v1.9.1.ipa`**: Unsigned package ready for sideloading on physical iOS devices (iOS 16.0+) via **AltStore**, **Sideloadly**, or **Xcode Devices & Simulators**, which sign it on install.
-- **`DocScannerKit.framework`**: Compiled multiplatform binary framework for Xcode projects.
 
 ---
 
@@ -140,4 +131,3 @@ This project is licensed under the **Apache License 2.0**. See the [LICENSE](LIC
 - **Apache PDFBox (`com.tom-roush:pdfbox-android`)**: Distributed under the **Apache License 2.0**. Full PDF manipulation, searchable text-layer overlay, watermark stamps, and signature embedding without AGPL restrictions.
 - **Google ML Kit**: Distributed under Google APIs Terms of Service and Apache 2.0 components.
 - **Bouncy Castle Adapter**: Distributed under the Bouncy Castle License (MIT-derivative).
-- **Apple Vision / VisionKit / PDFKit / LocalAuthentication**: Native iOS system frameworks provided under Apple Developer Agreement.

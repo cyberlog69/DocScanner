@@ -1,6 +1,6 @@
 # Building DocScanner from Source
 
-This guide provides step-by-step instructions for compiling and building **DocScanner** for both **Android** and **iOS** directly from the command line on **Windows**, **macOS**, and **Linux**.
+This guide provides step-by-step instructions for compiling and building **DocScanner** for **Android** from the command line on **Windows**, **macOS**, and **Linux**.
 
 ---
 
@@ -84,7 +84,7 @@ are signed and published.
 ### Automatic signing and publishing on tag pushes
 
 Pushing a `v*` tag runs the `Publish Signed Release` job in
-`.github/workflows/build-ios.yml`. It builds an **unsigned** APK, page-aligns it,
+`.github/workflows/build.yml`. It builds an **unsigned** APK, page-aligns it,
 then signs with both the retired and the current key plus a v3
 `SigningCertificateLineage`, verifies the result, and publishes the GitHub
 release with `releases/<tag>/release_notes.md` as the body. Gradle cannot attach
@@ -213,105 +213,6 @@ Execute the complete multiplatform and Android test suites:
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
-
----
-
-## 🍏 Building the iOS App (CLI on macOS)
-
-The iOS app combines a Kotlin Multiplatform (KMP) shared framework (`DocScannerKit`) with a native SwiftUI host application.
-
-### Prerequisites for iOS:
-- **macOS** with **Xcode 15.0+** or **Xcode 16.0+** and Command Line Tools installed.
-- Run `xcode-select --install` to verify Xcode CLI tools.
-
----
-
-### 1. Compile the Kotlin Native iOS Framework
-
-#### For iOS Simulator (Apple Silicon `arm64`):
-```bash
-./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 --stacktrace
-```
-*Output*: `shared/build/bin/iosSimulatorArm64/debugFramework/DocScannerKit.framework`
-
-#### For Physical iOS Device (`arm64`):
-```bash
-./gradlew :shared:linkReleaseFrameworkIosArm64 --stacktrace
-```
-*Output*: `shared/build/bin/iosArm64/releaseFramework/DocScannerKit.framework`
-
----
-
-### 2. Compile and Package the Sideloadable `.ipa`
-
-Run the following command sequence in your terminal to build the Mach-O binary, compile asset catalogs, and package the `.ipa`:
-
-```bash
-# 1. Create clean build structure
-mkdir -p build/ios/Payload/DocScanner.app
-
-# 2. Copy and configure Info.plist
-cp iosApp/iosApp/Info.plist build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace CFBundleIdentifier -string "com.example.docscanner" build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace CFBundleExecutable -string "DocScanner" build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace CFBundleName -string "DocScanner" build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace CFBundleDisplayName -string "DocScanner" build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace CFBundlePackageType -string "APPL" build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace CFBundleDevelopmentRegion -string "en" build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace CFBundleShortVersionString -string "1.6.0" build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace CFBundleVersion -string "6" build/ios/Payload/DocScanner.app/Info.plist
-plutil -replace MinimumOSVersion -string "16.0" build/ios/Payload/DocScanner.app/Info.plist
-
-# 3. Compile Swift sources + statically link DocScannerKit into the single executable Mach-O binary
-SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-
-swiftc -sdk $SDK_PATH \
-  -target arm64-apple-ios16.0 \
-  -F shared/build/bin/iosArm64/releaseFramework \
-  -framework UIKit \
-  -framework SwiftUI \
-  -framework VisionKit \
-  -framework Vision \
-  -framework LocalAuthentication \
-  -framework PDFKit \
-  -framework DocScannerKit \
-  -o build/ios/Payload/DocScanner.app/DocScanner \
-  iosApp/iosApp/iOSApp.swift \
-  iosApp/iosApp/ContentView.swift \
-  iosApp/iosApp/ScannerView.swift \
-  iosApp/iosApp/DocumentListView.swift \
-  iosApp/iosApp/DocumentDetailView.swift \
-  iosApp/iosApp/SettingsView.swift \
-  iosApp/iosApp/OcrService.swift
-
-# 4. Compile AppIcon Assets into Assets.car
-cp iosApp/iosApp/*.png build/ios/Payload/DocScanner.app/ 2>/dev/null || true
-xcrun actool iosApp/iosApp/Assets.xcassets \
-  --compile build/ios/Payload/DocScanner.app \
-  --platform iphoneos \
-  --minimum-deployment-target 16.0 \
-  --app-icon AppIcon \
-  --output-partial-info-plist build/ios/partial-info.plist 2>/dev/null || true
-
-# 5. Clean any detached signatures and package .ipa archive
-rm -rf build/ios/Payload/DocScanner.app/_CodeSignature
-cd build/ios
-zip -r DocScanner.ipa Payload
-```
-
-**Output Artifact**:
-```
-build/ios/DocScanner.ipa
-```
-
----
-
-### 3. Sideloading the iOS App
-
-The generated `DocScanner.ipa` can be installed on non-jailbroken iOS devices using:
-- **Sideloadly**: Drag and drop `DocScanner.ipa`, enter your Apple ID, and click **Start**.
-- **AltStore**: Open `DocScanner.ipa` via the AltStore app on your device.
-- **Xcode Devices & Simulators**: Connect device $\rightarrow$ `Window` $\rightarrow$ `Devices and Simulators` $\rightarrow$ click `+` under **Installed Apps**.
 
 ---
 

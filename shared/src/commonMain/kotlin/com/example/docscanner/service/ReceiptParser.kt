@@ -15,7 +15,7 @@ data class ExtractedReceiptData(
 /**
  * 100% offline, pure Kotlin heuristic parser for extracting financial information
  * (merchant, date, total amount, taxes, invoice number) from OCR text.
- * Multiplatform: Shared between Android and iOS.
+ * Shared domain logic used by the Android app.
  */
 object ReceiptParser {
 

@@ -78,10 +78,10 @@ class SharedServicesTest {
     fun testDocumentSummarizerProducesSummary() {
         val text = """
             Quarterly Business Review Q3 2026.
-            DocScanner recorded massive growth across both Android and iOS platforms with over 150,000 active installations.
+            DocScanner recorded massive growth across Android devices with over 150,000 active installations.
             The offline OCR engine processed 1,200,000 document pages with 99.4% accuracy across Latin and Devanagari scripts.
             Security enhancements included hardware-backed AES-256 GCM vault storage with biometric authentication.
-            Looking forward into next quarter, our key priority is complete KMP parity and native Apache PDFBox integration.
+            Looking forward into next quarter, our key priority is native Apache PDFBox integration.
             Total revenue growth reached 34% year-over-year with zero data egress costs.
         """.trimIndent()
 

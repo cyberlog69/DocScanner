@@ -1,4 +1,4 @@
-name: Build iOS & Android (KMP)
+name: Build & Release (Android)
 
 on:
   push:
@@ -66,96 +66,6 @@ jobs:
         with:
           name: docscanner-android-apk
           path: app/build/outputs/apk/github/debug/app-github-debug.apk
-
-  build-ios:
-    name: Build iOS KMP Framework
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-          cache: gradle
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Compile Kotlin Native Framework for iOS Simulator
-        run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 --stacktrace
-
-      - name: Compile Kotlin Native Framework for iOS Device
-        run: ./gradlew :shared:linkReleaseFrameworkIosArm64 --stacktrace
-
-      - name: Package iOS .ipa for Sideloading
-        run: |
-          mkdir -p build/ios/Payload/DocScanner.app
-          
-          # Copy Info.plist and enforce explicit bundle properties for Sideloadly / AltStore
-          cp iosApp/iosApp/Info.plist build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace CFBundleIdentifier -string "com.example.docscanner" build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace CFBundleExecutable -string "DocScanner" build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace CFBundleName -string "DocScanner" build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace CFBundleDisplayName -string "DocScanner" build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace CFBundlePackageType -string "APPL" build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace CFBundleDevelopmentRegion -string "en" build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace CFBundleShortVersionString -string "1.9.1" build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace CFBundleVersion -string "12" build/ios/Payload/DocScanner.app/Info.plist
-          plutil -replace MinimumOSVersion -string "16.0" build/ios/Payload/DocScanner.app/Info.plist
-          
-          # Compile Swift sources and statically link DocScannerKit into single executable Mach-O binary
-          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-          swiftc -sdk $SDK_PATH \
-            -target arm64-apple-ios16.0 \
-            -F shared/build/bin/iosArm64/releaseFramework \
-            -framework UIKit \
-            -framework SwiftUI \
-            -framework VisionKit \
-            -framework Vision \
-            -framework LocalAuthentication \
-            -framework PDFKit \
-            -framework DocScannerKit \
-            -o build/ios/Payload/DocScanner.app/DocScanner \
-            iosApp/iosApp/iOSApp.swift \
-            iosApp/iosApp/ContentView.swift \
-            iosApp/iosApp/ScannerView.swift \
-            iosApp/iosApp/DocumentListView.swift \
-            iosApp/iosApp/DocumentDetailView.swift \
-            iosApp/iosApp/SettingsView.swift \
-            iosApp/iosApp/OcrService.swift
-          
-          # Copy app icons and compile Assets.car catalog for Springboard / Home Screen display
-          cp iosApp/iosApp/*.png build/ios/Payload/DocScanner.app/ 2>/dev/null || true
-          if [ -d "iosApp/iosApp/Assets.xcassets" ]; then
-            xcrun actool iosApp/iosApp/Assets.xcassets \
-              --compile build/ios/Payload/DocScanner.app \
-              --platform iphoneos \
-              --minimum-deployment-target 16.0 \
-              --app-icon AppIcon \
-              --output-partial-info-plist build/ios/partial-info.plist 2>/dev/null || true
-          fi
-          
-          # Ensure clean bundle for Sideloadly / AltStore signing
-          rm -rf build/ios/Payload/DocScanner.app/_CodeSignature
-          
-          # Package into .ipa archive
-          cd build/ios
-          zip -r DocScanner.ipa Payload
-
-      - name: Upload iOS Framework Artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: DocScannerKit-iOS-Framework
-          path: shared/build/bin/iosArm64/releaseFramework/
-
-      - name: Upload iOS .ipa Sideload Artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: DocScanner-iOS-IPA
-          path: build/ios/DocScanner.ipa
 
   release:
     name: Publish Signed Release

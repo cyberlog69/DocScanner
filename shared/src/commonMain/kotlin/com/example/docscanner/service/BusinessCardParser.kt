@@ -59,7 +59,7 @@ data class ExtractedContactData(
 
 /**
  * 100% offline, on-device business card parser extracting contacts into structured data and vCards.
- * Multiplatform: Shared between Android and iOS.
+ * Shared domain logic used by the Android app.
  */
 object BusinessCardParser {
 

@@ -13,7 +13,7 @@ data class TableExtractionResult(
 
 /**
  * 100% offline, on-device table detector and CSV builder.
- * Multiplatform: Shared between Android and iOS.
+ * Shared domain logic used by the Android app.
  */
 object TableExtractor {
 

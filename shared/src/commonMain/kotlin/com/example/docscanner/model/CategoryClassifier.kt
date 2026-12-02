@@ -3,7 +3,7 @@ package com.example.docscanner.model
 /**
  * Smart, 100% offline rule-based category classifier using OCR extracted text.
  * Analyzes keywords and domain-specific terms with weighted scoring to suggest or auto-assign document categories.
- * 100% pure Kotlin — identical behavior across Android and iOS.
+ * 100% pure Kotlin — identical behavior across the app.
  */
 object CategoryClassifier {
 

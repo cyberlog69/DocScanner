@@ -3,7 +3,7 @@
 **Effective Date:** September 7, 2026  
 **Last Updated:** November 20, 2026  
 
-DocScanner ("we", "our", or "the app") is a privacy-first, 100% on-device mobile document scanning application available for Android and iOS. Your privacy is our highest priority, and DocScanner is engineered from the ground up to operate completely offline without data collection, telemetry, or remote servers.
+DocScanner ("we", "our", or "the app") is a privacy-first, 100% on-device mobile document scanning application available for Android. Your privacy is our highest priority, and DocScanner is engineered from the ground up to operate completely offline without data collection, telemetry, or remote servers.
 
 ---
 
