@@ -105,10 +105,10 @@ DocScanner
 Download pre-built packages from the [GitHub Releases](https://github.com/cyberlog69/DocScanner/releases) section:
 
 ### 🤖 Android (`.apk`)
-- **`DocScanner-Android-v1.9.1.apk`**: Full standalone package with bundled offline ML Kit models.
+- **`DocScanner-Android-v1.9.2.apk`**: Full standalone package with bundled offline ML Kit models.
 - **Install via ADB**:
   ```powershell
-  adb install -r DocScanner-Android-v1.9.1.apk
+  adb install -r DocScanner-Android-v1.9.2.apk
   ```
 
 ---

@@ -1,0 +1,4 @@
+- Multi-page scans now keep every scanned page in the document preview instead of showing only part of the scan.
+- Appending pages with "Scan More Pages" or "Add Pages from Gallery" no longer deletes existing pages.
+- Fresh scans now create a new document and show the rename dialog instead of reusing the last document ID.
+- Page image files are saved with unique names so adding pages cannot overwrite an earlier page image.

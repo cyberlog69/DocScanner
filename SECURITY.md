@@ -35,8 +35,8 @@ are protected because their trusted signer becomes the new key. Raising
 Verify a downloaded APK:
 
 ```bash
-apksigner verify --print-certs DocScanner-Android-v1.9.1.apk
-apksigner lineage --in DocScanner-Android-v1.9.1.apk --print-certs
+apksigner verify --print-certs DocScanner-Android-v1.9.2.apk
+apksigner lineage --in DocScanner-Android-v1.9.2.apk --print-certs
 ```
 
 ## Reporting a Vulnerability
