@@ -133,7 +133,12 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, n
             put("isVault", if (document.isVault) 1 else 0)
             put("folderId", document.folderId)
         }
-        writableDatabase.insertWithOnConflict(TABLE_DOCUMENTS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        val db = writableDatabase
+        val inserted = db.insertWithOnConflict(TABLE_DOCUMENTS, null, values, SQLiteDatabase.CONFLICT_IGNORE)
+        if (inserted == -1L) {
+            // CONFLICT_REPLACE would delete the existing row and cascade-delete its pages.
+            db.update(TABLE_DOCUMENTS, values, "id = ?", arrayOf(document.id))
+        }
         updateFts(document.id, document.title, document.extractedText, document.tagsToDbString())
         notifyChanged()
     }

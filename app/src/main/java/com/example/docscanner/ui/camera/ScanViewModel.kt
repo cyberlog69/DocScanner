@@ -70,7 +70,7 @@ class ScanViewModel(
             try {
                 val existingDoc = if (existingDocumentId != null) repository.getDocumentById(existingDocumentId) else null
                 val existingPages = if (existingDocumentId != null) repository.getPagesForDocumentSync(existingDocumentId) else emptyList()
-                val startPageIndex = existingPages.size
+                val startPageIndex = (existingPages.maxOfOrNull { it.pageIndex } ?: -1) + 1
 
                 val documentId = existingDocumentId ?: UUID.randomUUID().toString()
 
@@ -155,7 +155,11 @@ class ScanViewModel(
                         extractedText = combinedText
                     )
                 }
-                repository.saveDocument(document)
+                if (existingDoc != null) {
+                    repository.updateDocument(document)
+                } else {
+                    repository.saveDocument(document)
+                }
 
                 // Save new pages
                 val newPages = newImagePaths.mapIndexed { index, path ->

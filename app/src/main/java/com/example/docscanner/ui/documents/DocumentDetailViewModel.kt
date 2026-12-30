@@ -680,7 +680,7 @@ class DocumentDetailViewModel(
             try {
                 val doc = repository.getDocumentById(documentId) ?: return@launch
                 val existingPages = repository.getPagesForDocumentSync(documentId)
-                val startIdx = existingPages.size
+                val startIdx = (existingPages.maxOfOrNull { it.pageIndex } ?: -1) + 1
 
                 val bitmaps = uris.mapNotNull { uri ->
                     try {

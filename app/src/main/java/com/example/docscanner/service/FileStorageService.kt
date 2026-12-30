@@ -34,7 +34,12 @@ class FileStorageService(
     /** Saves a bitmap as JPEG to the documents directory with custom compression quality. Returns the file path. */
     fun savePageImage(bitmap: Bitmap, documentId: String, pageIndex: Int, quality: Int = 92): String {
         val docDir = File(documentsDir, documentId).also { it.mkdirs() }
-        val file = File(docDir, "page_${pageIndex}.jpg")
+        var file = File(docDir, "page_${pageIndex}.jpg")
+        var suffix = 1
+        while (file.exists()) {
+            file = File(docDir, "page_${pageIndex}_${suffix}.jpg")
+            suffix++
+        }
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(50, 100), out)
         }

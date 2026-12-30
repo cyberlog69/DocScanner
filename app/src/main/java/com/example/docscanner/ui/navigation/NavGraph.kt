@@ -78,7 +78,7 @@ fun DocScannerNavHost(
                         navController.navigate(Screen.DocumentDetail.createRoute(id, query = query))
                     },
                     onStartScan = {
-                        navController.navigate(Screen.Scanner.route)
+                        navController.navigate(Screen.Scanner.createRoute())
                     },
                     onImportGallery = { uris ->
                         scanViewModel.onScanComplete(uris)
